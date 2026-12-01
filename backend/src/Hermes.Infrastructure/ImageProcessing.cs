@@ -7,16 +7,18 @@ namespace Hermes.Infrastructure;
 public static class ImageProcessing
 {
     public const int MaxBytes = 5 * 1024 * 1024;
-    public static byte[] Normalize(ImageUpload upload, bool avatar) => Normalize(upload, avatar ? 512 : 2048);
-    internal static byte[] NormalizeCardBackground(ImageUpload upload) => Normalize(upload, 900);
+    public static byte[] Normalize(ImageUpload upload, bool avatar) => Normalize(upload, avatar ? 512 : 2048, allowGif: avatar);
+    internal static byte[] NormalizeCardBackground(ImageUpload upload) => Normalize(upload, 900, allowGif: true);
+    public static bool IsGif(ReadOnlySpan<byte> bytes) => bytes.StartsWith("GIF87a"u8) || bytes.StartsWith("GIF89a"u8);
 
-    private static byte[] Normalize(ImageUpload upload, int max)
+    private static byte[] Normalize(ImageUpload upload, int max, bool allowGif)
     {
         var bytes = upload.Bytes;
         if (bytes.Length is < 1 or > MaxBytes) throw UserAccounts.Error(413, "image_size", "Legfeljebb 5 MB-os képet válassz.");
+        if (allowGif && IsGif(bytes)) return GifProcessing.Normalize(bytes, max);
         var jpg = bytes.AsSpan().StartsWith(new byte[] { 255, 216, 255 });
         var png = bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 });
-        if (!jpg && !png) throw UserAccounts.Error(400, "image_type", "JPG- vagy PNG-képet válassz.");
+        if (!jpg && !png) throw UserAccounts.Error(400, "image_type", allowGif ? "JPG-, PNG- vagy GIF-képet válassz." : "JPG- vagy PNG-képet válassz.");
         try
         {
             using var stream = new MemoryStream(bytes, writable: false);

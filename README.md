@@ -110,6 +110,8 @@ A teljes profiloldal alapadatait és profilképét bármely közös, aktív cég
 
 A jármű felvétele és szerkesztése közös, teljes mezőkészletet használ, karosszériatípussal. A mentett gyártó/modellek cégenként tanuló javaslatok, szabadon beírható új értékkel. Fotó nem kötelező: **0–5 JPG/PNG**, képenként **5 MiB**, legfeljebb 16 megapixel és oldalanként 8192 pixel engedélyezett. A szerver ténylegesen dekódolja és JPEG-ként újrakódolja a képet, eltávolítja a metaadatokat, legfeljebb 2048 pixelre (profilképnél 512-re) méretezi. A fényképek és profilképek PostgreSQL-ben tárolódnak, így a meglévő adatbázismentés részei.
 
+A **profilkép** (a felső fiókikon is) és a **portrékártya háttere** JPG/PNG mellett **animált GIF** is lehet, legfeljebb **5 MiB** méretben. A szerver a GIF minden képkockáját dekódolja és metaadatok nélkül újrakódolja, megőrizve az animációt, az időzítést, az ismétlést és az átlátszóságot. A profilkép legfeljebb 512, a kártyaháttér 900 pixel oldalhosszú; a GIF legfeljebb 300 képkockát és a teljes vászonmérettel számolva 80 millió képpontot tartalmazhat. A feldolgozást a [Magick.NET](https://github.com/dlemstra/Magick.NET) végzi. A meglévő képek továbbra is használhatók, adatbázismigráció nem szükséges. A **Felhasználók** oldal alapból **Portrék** nézetben nyílik meg, a **Lista** nézet továbbra is választható. A személyes háttér a megnyitott profil fejlécében is látható, szerkesztési mód nélkül.
+
 | Végpont | Hozzáférés / működés |
 |---|---|
 | `GET /api/v1/people` | Aktív munkatársak, `X-Tenant-Id`, keresés és lapozás |

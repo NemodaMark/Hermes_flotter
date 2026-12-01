@@ -1,6 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <PackageReference Include="StbImageSharp" />
+    <PackageReference Include="Magick.NET-Q8-AnyCPU" />
     <PackageReference Include="StbImageWriteSharp" />
   </ItemGroup>
   <ItemGroup>

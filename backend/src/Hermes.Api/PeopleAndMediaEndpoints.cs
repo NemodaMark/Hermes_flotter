@@ -59,7 +59,7 @@ public static class PeopleAndMediaEndpoints
         h.Response.Headers.CacheControl = "private, no-store";
         h.Response.Headers["X-Content-Type-Options"] = "nosniff";
         h.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-        return Results.File(bytes, "image/jpeg");
+        return Results.File(bytes, ImageProcessing.IsGif(bytes) ? "image/gif" : "image/jpeg");
     }
     private static async Task<ImageUpload> ReadImage(HttpContext h, CancellationToken ct)
     {

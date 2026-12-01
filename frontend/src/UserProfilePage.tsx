@@ -56,7 +56,9 @@ export function UserProfilePage({ id, actor, tenant, onBack, onVehicle }: {
     <Button className="text-button org-back" onClick={onBack}><ArrowLeft size={16} />Vissza a felhasználókhoz</Button>
     <QueryMessage pending={profile.isPending} error={profile.error} retry={() => void profile.refetch()} />
     {profile.data && person &&
-      <section className="profile-summary">
+      <section className={`profile-summary${person.cardBackgroundRevision ? ' profile-summary-with-background' : ''}`} aria-label="Profil fejléc">
+        {person.cardBackgroundRevision && <ProtectedImage path={peopleApi.cardBackgroundPath(id)} tenantId={tenant?.id}
+          revision={person.cardBackgroundRevision} alt="" className="profile-summary-background" fallback={null} />}
         <ProtectedImage path={peopleApi.avatarPath(id)} tenantId={tenant?.id} revision={person.avatarRevision} alt={`${person.displayName} profilképe`} fallback={initials(person.displayName)} className="profile-portrait" />
         <div className="profile-identity"><h2>{person.displayName}</h2><p>@{person.id}</p></div>
         {tenant && <div className="profile-company-context"><Building2 size={17} aria-hidden="true" /><span>{tenant.name}</span></div>}
@@ -76,9 +78,9 @@ export function UserProfilePage({ id, actor, tenant, onBack, onVehicle }: {
             </div>
             {editing && canEdit ? <>
               <div className="profile-photo-actions">
-                <label className="secondary-button photo-file-button"><Camera size={16} aria-hidden="true" />Profilkép feltöltése<input aria-label="Profilkép feltöltése" type="file" accept="image/jpeg,image/png" disabled={photoPending || editSelf.isPending} onChange={e => { const file = e.target.files?.[0]; if (file) avatar.mutate(file); e.target.value = '' }} /></label>
+                <label className="secondary-button photo-file-button"><Camera size={16} aria-hidden="true" />Profilkép feltöltése<input aria-label="Profilkép feltöltése" type="file" accept="image/jpeg,image/png,image/gif" disabled={photoPending || editSelf.isPending} onChange={e => { const file = e.target.files?.[0]; if (file) avatar.mutate(file); e.target.value = '' }} /></label>
                 {person.avatarRevision && <Button type="button" variant="ghost" className="danger-text" disabled={photoPending || editSelf.isPending} onClick={() => avatar.mutate(null)}><Trash2 size={15} aria-hidden="true" />Kép eltávolítása</Button>}
-                <span className="field-hint">JPG vagy PNG · legfeljebb 5 MB</span>
+                <span className="field-hint">JPG, PNG vagy animált GIF · legfeljebb 5 MB</span>
                 {avatar.isPending && <span role="status">Kép mentése…</span>}
                 {avatar.error && <p className="form-error" role="alert">{avatar.error.message}</p>}
               </div>
@@ -88,7 +90,7 @@ export function UserProfilePage({ id, actor, tenant, onBack, onVehicle }: {
                   avatar={person.avatarRevision} background={person.cardBackgroundRevision} />
                 <div className="profile-photo-actions">
                   <label className="secondary-button photo-file-button"><ImagePlus size={16} aria-hidden="true" />{person.cardBackgroundRevision ? 'Háttér cseréje' : 'Háttér feltöltése'}
-                    <input aria-label="Kártyaháttér feltöltése" type="file" accept="image/jpeg,image/png" disabled={photoPending || editSelf.isPending} onChange={e => {
+                    <input aria-label="Kártyaháttér feltöltése" type="file" accept="image/jpeg,image/png,image/gif" disabled={photoPending || editSelf.isPending} onChange={e => {
                       const file = e.target.files?.[0]
                       if (file) background.mutate(file)
                       e.target.value = ''
@@ -96,7 +98,7 @@ export function UserProfilePage({ id, actor, tenant, onBack, onVehicle }: {
                   </label>
                   {person.cardBackgroundRevision && <Button type="button" variant="ghost" disabled={photoPending || editSelf.isPending}
                     onClick={() => background.mutate(null)}><Trash2 size={15} aria-hidden="true" />Háttér eltávolítása</Button>}
-                  <span className="field-hint">JPG vagy PNG · legfeljebb 5 MB</span>
+                  <span className="field-hint">JPG, PNG vagy animált GIF · legfeljebb 5 MB</span>
                   {background.isPending && <span role="status">Háttér mentése…</span>}
                   {background.error && <p className="form-error" role="alert">{background.error.message}</p>}
                 </div>

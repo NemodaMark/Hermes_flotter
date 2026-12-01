@@ -25,7 +25,7 @@ export function PeopleList({ user, tenant, onProfile, actions }: {
   user: Session; tenant?: Tenant; onProfile: (id: string) => void; actions?: ReactNode
 }) {
   const admin = user.systemPermissions?.includes('system.manage') ?? false
-  const [portraits, setPortraits] = useState(false)
+  const [portraits, setPortraits] = useState(true)
   const [showAll, setShowAll] = useState(!tenant)
   const all = admin && (showAll || !tenant)
   const { page, setPage, search, draft, setDraft } = useListSearch()
