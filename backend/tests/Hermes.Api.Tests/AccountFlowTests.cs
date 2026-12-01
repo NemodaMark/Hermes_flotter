@@ -179,8 +179,10 @@ public sealed class AccountFlowTests(FleetFixture fixture) : IClassFixture<Fleet
         var known = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = "anna@example.test", password = "wrong-password" });
         var unknown = await client.PostAsJsonAsync("/api/v1/auth/login", new { email = NewEmail(), password = "wrong-password" });
         Assert.Equal(HttpStatusCode.Unauthorized, known.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, unknown.StatusCode);
         var knownProblem = await known.Content.ReadFromJsonAsync<JsonElement>();
         var unknownProblem = await unknown.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("Hibás felhasználónév, e-mail-cím vagy jelszó. Próbáld újra később, ha többször sikertelenül próbálkoztál.", knownProblem.GetProperty("title").GetString());
         Assert.Equal(knownProblem.GetProperty("title").GetString(), unknownProblem.GetProperty("title").GetString());
     }
 

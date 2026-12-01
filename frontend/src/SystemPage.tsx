@@ -10,19 +10,32 @@ import { Select } from './ui/Select'
 import { QueryMessage } from './FleetFields'
 import { PageButtons } from './CompaniesPage'
 import { TableFrame } from './ui/Table'
+import { PeopleList } from './PeopleList'
 import './members.css'
 
-export function SystemPage({ user }: { user: Session }) {
-  const [page, setPage] = useState(1)
+export function SystemPage({ user, onProfile }: { user: Session; onProfile: (id: string) => void }) {
+  const [view, setView] = useState<'users' | 'audit'>('users')
   const [createOpen, setCreateOpen] = useState(false)
   const [created, setCreated] = useState<string>()
-  const audit = useQuery({ queryKey: ['system-audit', user.id, page], queryFn: ({ signal }) => api.systemAudit(page, signal), retry: false })
+  const createAction = <Button variant="default" iconLeft={<UserPlus size={18} />} onClick={() => setCreateOpen(true)}>Új felhasználó</Button>
   return <section className="access-panel" aria-label="Rendszerkezelés">
-    <div className="org-section-tools"><h2>Módosítási napló</h2>
-      <Button variant="default" iconLeft={<UserPlus size={18} />} onClick={() => setCreateOpen(true)}>Új felhasználó</Button>
+    <div className="access-tabs org-tabs" role="group" aria-label="Rendszerkezelés nézetei">
+      <Button aria-pressed={view === 'users'} onClick={() => setView('users')}>Összes felhasználó</Button>
+      <Button aria-pressed={view === 'audit'} onClick={() => setView('audit')}>Módosítási napló</Button>
     </div>
     {created && <p className="notice" role="status">{created}</p>}
     {createOpen && <CreateAccount onClose={() => setCreateOpen(false)} onCreated={setCreated} />}
+    {view === 'users' ? <PeopleList user={user} onProfile={onProfile} actions={createAction} /> : <>
+      <div className="org-section-tools"><h2>Módosítási napló</h2>{createAction}</div>
+      <SystemAudit user={user} />
+    </>}
+  </section>
+}
+
+function SystemAudit({ user }: { user: Session }) {
+  const [page, setPage] = useState(1)
+  const audit = useQuery({ queryKey: ['system-audit', user.id, page], queryFn: ({ signal }) => api.systemAudit(page, signal), retry: false })
+  return <>
     <QueryMessage pending={audit.isPending} error={audit.error} retry={() => void audit.refetch()} />
     {audit.data && <>
       <TableFrame hasRows={audit.data.items.length > 0}>
@@ -41,7 +54,7 @@ export function SystemPage({ user }: { user: Session }) {
       </TableFrame>
       <PageButtons page={page} total={audit.data.total} pending={audit.isFetching} onPage={setPage} />
     </>}
-  </section>
+  </>
 }
 
 function CreateAccount({ onClose, onCreated }: { onClose: () => void; onCreated: (message: string) => void }) {

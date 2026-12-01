@@ -450,14 +450,38 @@ it('opens the global directory from Users and filters admins or accounts without
 })
 
 it('lists system users and shows who changed what in the central journal', async () => {
-  mount()
+  const { calls } = mount()
   await userEvent.click(await screen.findByText('Beállítások'))
   await userEvent.click(screen.getByRole('button', { name: 'Rendszerkezelés' }))
+  const views = screen.getByRole('group', { name: 'Rendszerkezelés nézetei' })
+  expect(within(views).getByRole('button', { name: 'Összes felhasználó' })).toHaveAttribute('aria-pressed', 'true')
+  expect(await screen.findByRole('button', { name: `Profil megnyitása: ${initial.email}` })).toBeInTheDocument()
+  expect(screen.getByText('Nincs céges hozzáférés')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Új felhasználó' })).toBeInTheDocument()
+  expect(calls.some(c => c.path.includes('/system/audit-events'))).toBe(false)
+  await userEvent.click(within(views).getByRole('button', { name: 'Módosítási napló' }))
   expect(screen.queryByRole('button', { name: /Profil megnyitása/ })).not.toBeInTheDocument()
   expect(await screen.findByText('user.profile_changed')).toBeInTheDocument()
   expect(screen.getByRole('cell', { name: 'anna' })).toBeInTheDocument()
   fireEvent.click(screen.getByText('Részletek', { selector: 'summary' }))
   await waitFor(() => expect(screen.getByText(/"DisplayName": "Régi"/)).toBeInTheDocument())
+})
+
+it('opens global profiles from system management without requiring a company', async () => {
+  mount({ noCompanies: true, hash: '#/system' })
+  await userEvent.click(await screen.findByRole('button', { name: `Profil megnyitása: ${initial.email}` }))
+  expect(window.location.hash).toBe(`#/profile/${initial.id}`)
+  await screen.findByRole('region', { name: 'Felhasználói profil' })
+  await userEvent.click(screen.getByRole('button', { name: 'Vissza a felhasználókhoz' }))
+  expect(window.location.hash).toBe('#/system')
+  expect(await screen.findByRole('textbox', { name: 'Felhasználó keresése' })).toBeInTheDocument()
+})
+
+it('denies the system directory URL to company administrators without querying global accounts', async () => {
+  const { calls } = mount({ admin: false, hash: '#/system' })
+  expect(await screen.findByText('Nincs rendszerszintű kezelési jogod.')).toBeInTheDocument()
+  expect(screen.queryByRole('textbox', { name: 'Felhasználó keresése' })).not.toBeInTheDocument()
+  expect(calls.some(c => c.path.includes('/system/'))).toBe(false)
 })
 
 it('keeps global user management available before the first company is created', async () => {

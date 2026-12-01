@@ -460,7 +460,7 @@ function FleetWorkspace({
             />
           ) : view === 'system' ? (
             canManageSystem ? (
-              <SystemPage user={user} />
+              <SystemPage user={user} onProfile={openProfile} />
             ) : (
               <p className="notice">Nincs rendszerszintű kezelési jogod.</p>
             )

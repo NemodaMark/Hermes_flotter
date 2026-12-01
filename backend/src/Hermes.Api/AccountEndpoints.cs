@@ -88,5 +88,5 @@ public static class AccountEndpoints
 
     private static async Task<SessionResponse> ToSession(ApplicationUser user, UserAccounts accounts, CancellationToken ct)
         => new(user.Id, user.DisplayName, user.Email!, user.PasswordChangeRequired, await accounts.SystemPermissionsFor(user.Id, ct));
-    private static IResult InvalidLogin() => Results.Problem(statusCode: 401, title: "HibĂˇs felhasznĂˇlĂłnĂ©v, e-mail-cĂ­m vagy jelszĂł. PrĂłbĂˇld Ăşjra kĂ©sĹ‘bb, ha tĂ¶bbszĂ¶r sikertelenĂĽl prĂłbĂˇlkoztĂˇl.");
+    private static IResult InvalidLogin() => Results.Problem(statusCode: 401, title: "Hibás felhasználónév, e-mail-cím vagy jelszó. Próbáld újra később, ha többször sikertelenül próbálkoztál.");
 }
