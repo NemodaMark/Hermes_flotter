@@ -11,11 +11,15 @@ export function UserProfileEditor({
   actor,
   section,
   active = true,
+  disabled = false,
+  onSaved,
 }: {
   id: string
   actor: Session
   section: 'profile' | 'security'
   active?: boolean
+  disabled?: boolean
+  onSaved?: () => void
 }) {
   const client = useQueryClient()
   const query = useQuery({
@@ -32,6 +36,7 @@ export function UserProfileEditor({
     if (!active) setConfirmation(null)
   }
   const mutation = useMutation({
+    mutationKey: ['user-profile-edit', actor.id, id],
     mutationFn: async (
       input:
         | { kind: 'profile'; body: Parameters<typeof api.editUser>[1] }
@@ -61,6 +66,7 @@ export function UserProfileEditor({
     try {
       await mutation.mutateAsync(input)
       setNotice('A módosítás mentve és naplózva.')
+      if (input.kind === 'profile') onSaved?.()
     } catch {
       /* Render the server error below. */
     }
@@ -82,7 +88,7 @@ export function UserProfileEditor({
           <ProfileForm
             key={JSON.stringify([query.data.id, query.data.displayName, query.data.email, query.data.phoneNumber])}
             profile={query.data}
-            pending={mutation.isPending}
+            pending={mutation.isPending || disabled}
             save={(body) => void save({ kind: 'profile', body })}
           /></>}
           {section === 'security' && <><dl className="profile-details">

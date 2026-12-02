@@ -18,6 +18,8 @@ function mount(element: React.ReactNode) {
 }
 beforeEach(() => {
   vi.restoreAllMocks()
+  HTMLDialogElement.prototype.showModal = function () { this.setAttribute('open', '') }
+  HTMLDialogElement.prototype.close = function () { this.removeAttribute('open') }
   vi.stubGlobal('fetch', vi.fn(async () => new Response('[]')))
   vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:preview'), revokeObjectURL: vi.fn() }))
   vi.spyOn(api, 'vehicleCreationOptions').mockResolvedValue({ canCreateUnassigned: true, sites: [], servicePartners: [] })
@@ -93,7 +95,7 @@ it('uploads and removes a personal card background and shows it behind the portr
   })
   mount(<><UserProfilePage id={user.id} actor={user} tenant={tenant} onBack={vi.fn()} />
     <PeopleList user={user} tenant={tenant} onProfile={vi.fn()} /></>)
-  await userEvent.click(await screen.findByRole('button', { name: 'Szerkesztés' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Profil szerkesztése' }))
   const editor = screen.getByRole('region', { name: 'Portrékártya háttere' })
   const image = new File(['GIF89a'], 'hatter.gif', { type: 'image/gif' })
   expect(within(editor).getByLabelText('Kártyaháttér feltöltése')).toHaveAttribute('accept', 'image/jpeg,image/png,image/gif')
@@ -105,7 +107,7 @@ it('uploads and removes a personal card background and shows it behind the portr
   await userEvent.click(screen.getByRole('button', { name: 'Bezárás' }))
   expect(screen.queryByRole('region', { name: 'Portrékártya háttere' })).not.toBeInTheDocument()
   expect(heading.querySelector('img.profile-summary-background')).toHaveAttribute('src', 'blob:preview')
-  await userEvent.click(screen.getByRole('button', { name: 'Szerkesztés' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Profil szerkesztése' }))
   const reopened = screen.getByRole('region', { name: 'Portrékártya háttere' })
   const card = await screen.findByRole('button', { name: 'Profil megnyitása: anna@example.test' })
   await waitFor(() => expect(card.querySelector('img.showcase-background')).toHaveAttribute('src', 'blob:preview'))
@@ -127,11 +129,37 @@ it('allows an animated GIF avatar and refreshes the profile icon after upload', 
     return person
   })
   mount(<UserProfilePage id={user.id} actor={user} onBack={vi.fn()} />)
-  await userEvent.click(await screen.findByRole('button', { name: 'Szerkesztés' }))
+  await userEvent.click(await screen.findByRole('button', { name: 'Profil szerkesztése' }))
   const input = screen.getByLabelText('Profilkép feltöltése')
   expect(input).toHaveAttribute('accept', 'image/jpeg,image/png,image/gif')
   const gif = new File(['GIF89a'], 'avatar.gif', { type: 'image/gif' })
   await userEvent.upload(input, gif)
   expect(save).toHaveBeenCalledWith(user.id, gif, 3)
   await waitFor(() => expect(within(screen.getByRole('region', { name: 'Profil fejléc' })).getByRole('img', { name: 'Anna profilképe' })).toHaveAttribute('src', 'blob:preview'))
+})
+
+it('keeps the drawer open and prevents competing edits until a GIF upload finishes', async () => {
+  let version = 3
+  let person = { ...user, phoneNumber: null, avatarRevision: null as string | null }
+  let finish!: () => void
+  vi.spyOn(peopleApi, 'profile').mockImplementation(async () => ({ person, version, canEdit: true, canManageAccount: false, vehicles: [] }))
+  vi.spyOn(peopleApi, 'avatar').mockImplementation(() => new Promise(resolve => {
+    finish = () => { person = { ...person, avatarRevision: 'gif' }; version++; resolve(person) }
+  }))
+  mount(<UserProfilePage id={user.id} actor={user} onBack={vi.fn()} />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Profil szerkesztése' }))
+  const drawer = screen.getByRole('dialog', { name: 'Profil szerkesztése' })
+  const input = within(drawer).getByLabelText('Profilkép feltöltése')
+  await userEvent.upload(input, new File(['GIF89a'], 'avatar.gif', { type: 'image/gif' }))
+  expect(within(drawer).getByRole('button', { name: 'Bezárás' })).toBeDisabled()
+  expect(within(drawer).getByRole('button', { name: 'Profil mentése' })).toBeDisabled()
+  expect(within(drawer).getByLabelText('Kártyaháttér feltöltése')).toBeDisabled()
+  const cancel = new Event('cancel', { bubbles: true, cancelable: true })
+  fireEvent(drawer, cancel)
+  expect(cancel.defaultPrevented).toBe(true)
+  expect(drawer).toHaveAttribute('open')
+  finish()
+  await waitFor(() => expect(within(drawer).getByRole('button', { name: 'Bezárás' })).toBeEnabled())
+  await userEvent.click(within(drawer).getByRole('button', { name: 'Bezárás' }))
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
 })

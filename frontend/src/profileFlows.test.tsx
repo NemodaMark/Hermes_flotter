@@ -199,7 +199,7 @@ function mount({
   )
   return { calls, state, client }
 }
-async function openProfile() {
+async function openProfile(edit = true) {
   await userEvent.click(await screen.findByRole('button', { name: 'Felhasználók' }))
   await userEvent.click(
     await screen.findByRole('button', {
@@ -207,9 +207,10 @@ async function openProfile() {
     }),
   )
   const profile = await screen.findByRole('region', { name: 'Felhasználói profil' })
-  await userEvent.click(await within(profile).findByRole('button', { name: 'Szerkesztés' }))
-  await within(profile).findByDisplayValue(initial.displayName)
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  if (edit) {
+    await userEvent.click(await within(profile).findByRole('button', { name: 'Profil szerkesztése' }))
+    await within(screen.getByRole('dialog', { name: 'Profil szerkesztése' })).findByDisplayValue(initial.displayName)
+  }
   return profile
 }
 
@@ -276,7 +277,7 @@ it('opens the profile from the company members, shows immutable ID and saves edi
 
 it('requires a deliberate confirmation before forcing a password change or granting global access', async () => {
   const { calls } = mount()
-  const dialog = await openProfile()
+  const dialog = await openProfile(false)
   await userEvent.click(within(dialog).getByRole('tab', { name: 'Fiókbiztonság' }))
   await userEvent.click(
     within(dialog).getByRole('button', {
@@ -303,15 +304,13 @@ it('requires a deliberate confirmation before forcing a password change or grant
   })
 })
 
-it('separates the profile panels, supports keyboard navigation and retains drafts across security changes', async () => {
+it('separates the profile panels and supports keyboard navigation', async () => {
   const { calls } = mount({ companyPermissions: [...Object.keys(permissionNames), 'mileage.manage'] })
-  const page = await openProfile()
-  expect(within(page).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Profiladatok', 'Havi km-elszámolás', 'Céges hozzáférések', 'Fiókbiztonság'])
-  expect(within(page).getByRole('tabpanel', { name: 'Profiladatok' })).toBeVisible()
+  const page = await openProfile(false)
+  expect(within(page).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Áttekintés', 'Havi km-elszámolás', 'Céges hozzáférések', 'Fiókbiztonság'])
+  expect(within(page).getByRole('tabpanel', { name: 'Áttekintés' })).toBeVisible()
   expect(within(page).queryByRole('button', { name: 'Kötelező jelszócsere elrendelése' })).not.toBeInTheDocument()
-  await userEvent.clear(within(page).getByLabelText('Teljes név'))
-  await userEvent.type(within(page).getByLabelText('Teljes név'), 'Megkezdett szerkesztés')
-  within(page).getByRole('tab', { name: 'Profiladatok' }).focus()
+  within(page).getByRole('tab', { name: 'Áttekintés' }).focus()
   await userEvent.keyboard('{ArrowRight}{ArrowRight}')
   expect(within(page).getByRole('tab', { name: 'Céges hozzáférések' })).toHaveFocus()
   expect(within(page).getByRole('tabpanel', { name: 'Céges hozzáférések' })).toBeVisible()
@@ -321,20 +320,42 @@ it('separates the profile panels, supports keyboard navigation and retains draft
   await userEvent.click(within(page).getByRole('button', { name: 'Kötelező jelszócsere elrendelése' }))
   await userEvent.click(within(page).getByRole('button', { name: 'Megerősítem' }))
   await within(page).findByText('Kötelező a következő belépéskor')
-  await userEvent.click(within(page).getByRole('tab', { name: 'Profiladatok' }))
-  expect(within(page).getByLabelText('Teljes név')).toHaveValue('Megkezdett szerkesztés')
+  await userEvent.click(within(page).getByRole('tab', { name: 'Áttekintés' }))
+  expect(within(page).queryByLabelText('Teljes név')).not.toBeInTheDocument()
   expect(calls.filter(call => call.method === 'PUT')).toHaveLength(0)
+})
+
+it('keeps an open drawer draft when a concurrent security revision changes', async () => {
+  const { calls, state, client } = mount()
+  const page = await openProfile()
+  await userEvent.clear(within(page).getByLabelText('Teljes név'))
+  await userEvent.type(within(page).getByLabelText('Teljes név'), 'Megkezdett szerkesztés')
+  state.profile = { ...state.profile, version: 8, passwordChangeRequired: true }
+  await client.invalidateQueries({ queryKey: ['user-profile'] })
+  await waitFor(() => expect(client.getQueryData<UserProfile>(['user-profile', 'anna', initial.id])?.version).toBe(8))
+  expect(within(page).getByLabelText('Teljes név')).toHaveValue('Megkezdett szerkesztés')
   await userEvent.click(within(page).getByRole('button', { name: 'Profil mentése' }))
   await waitFor(() => expect(calls.find(call => call.method === 'PUT')?.body).toMatchObject({ displayName: 'Megkezdett szerkesztés', version: 8 }))
+  await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Profil szerkesztése' })).not.toBeInTheDocument())
+})
+
+it('closes the profile drawer without saving and restores focus to its opener', async () => {
+  const { calls } = mount()
+  const page = await openProfile()
+  await userEvent.type(within(page).getByLabelText('Teljes név'), ' elvetett')
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Profil szerkesztése' })).getByRole('button', { name: 'Mégse' }))
+  expect(screen.queryByRole('dialog', { name: 'Profil szerkesztése' })).not.toBeInTheDocument()
+  expect(within(page).getByRole('button', { name: 'Profil szerkesztése' })).toHaveFocus()
+  expect(calls.some(call => call.method === 'PUT')).toBe(false)
 })
 
 it('cancels an unconfirmed security operation when leaving its tab', async () => {
   const { calls } = mount()
-  const page = await openProfile()
+  const page = await openProfile(false)
   await userEvent.click(within(page).getByRole('tab', { name: 'Fiókbiztonság' }))
   await userEvent.click(within(page).getByRole('button', { name: 'Rendszerszintű jog megadása' }))
   expect(within(page).getByRole('button', { name: 'Megerősítem' })).toBeInTheDocument()
-  await userEvent.click(within(page).getByRole('tab', { name: 'Profiladatok' }))
+  await userEvent.click(within(page).getByRole('tab', { name: 'Áttekintés' }))
   await userEvent.click(within(page).getByRole('tab', { name: 'Fiókbiztonság' }))
   expect(within(page).queryByRole('button', { name: 'Megerősítem' })).not.toBeInTheDocument()
   expect(calls.some(call => call.path.endsWith('/system-access'))).toBe(false)
@@ -343,7 +364,7 @@ it('cancels an unconfirmed security operation when leaving its tab', async () =>
 it('does not expose account or company management tabs or fetch private account data for a colleague viewer', async () => {
   const { calls } = mount({ admin: false, companyPermissions: ['mileage.record'], hash: `#/profile/${initial.id}` })
   const tabs = await screen.findByRole('tablist', { name: 'Felhasználói adatlap részei' })
-  expect(within(tabs).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Profiladatok'])
+  expect(within(tabs).getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Áttekintés'])
   expect(screen.queryByRole('tab', { name: 'Céges hozzáférések' })).not.toBeInTheDocument()
   expect(screen.queryByRole('tab', { name: 'Fiókbiztonság' })).not.toBeInTheDocument()
   expect(calls.some(call => call.path.startsWith('/api/v1/system/'))).toBe(false)

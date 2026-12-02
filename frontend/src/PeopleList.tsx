@@ -3,7 +3,7 @@ import { Button } from './ui/Button'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Search } from 'lucide-react'
+import { Building2, Search, ShieldCheck, UsersRound } from 'lucide-react'
 import { api } from './api'
 import type { Session, Tenant } from './api'
 import { peopleApi } from './peopleApi'
@@ -53,7 +53,7 @@ export function PeopleList({ user, tenant, onProfile, actions }: {
       return { ...data, items: data.items.map(p => ({ id: p.id, name: p.displayName, email: p.email, avatar: p.avatarRevision, background: p.cardBackgroundRevision, active: true, companies: tenant!.name } satisfies Row)) }
     },
   })
-  return <>
+  return <section className={`people-directory${portraits ? ' people-portraits' : ''}`} aria-label="Felhasználólista">
     <ListToolbar label="Felhasználók keresése és műveletei" actions={<>
       <ViewModeSwitch visual={portraits} onChange={setPortraits} label="Portrék" />
       {admin && <Toggle checked={all} onChange={value => { setShowAll(value); setPage(1) }} disabled={!tenant}>Összes felhasználó</Toggle>}
@@ -65,20 +65,20 @@ export function PeopleList({ user, tenant, onProfile, actions }: {
     </div>
     </ListToolbar>
     <QueryMessage pending={false} error={rows.error} retry={() => void rows.refetch()} />
-    {portraits && rows.data?.items.length ? <div className="showcase-grid" aria-label="Munkatársak portréi">{rows.data.items.map((row: Row) => <article className="showcase-item" key={row.id}>
+    {portraits ? rows.data?.items.length ? <div className="showcase-grid" aria-label="Munkatársak portréi">{rows.data.items.map((row: Row) => <article className="showcase-item" key={row.id}>
       <button type="button" className="showcase-open" aria-label={`Profil megnyitása: ${row.email || row.id}`} onClick={() => onProfile(row.id)}>
         <PersonCardCover id={row.id} name={row.name} tenantId={tenant?.id} avatar={row.avatar} background={row.background} />
         <div className="showcase-content"><h3>{row.name}{row.id === user.id ? ' (te)' : ''}</h3><p>@{row.id}</p><p>{row.email}</p>
-          {row.role && <span className="person-role">{row.role}</span>}
-          {all ? <p>{row.companies}</p> : <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Aktív' : 'Felfüggesztve'}</Badge>}
+          {row.role && <span className="person-role"><ShieldCheck size={13} aria-hidden="true" />{row.role}</span>}
+          <div className="person-card-access">{all ? <><Building2 size={15} aria-hidden="true" /><span>{row.companies}</span></> : <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Aktív' : 'Felfüggesztve'}</Badge>}</div>
         </div>
       </button>
-    </article>)}</div> : <TableFrame hasRows={(rows.data?.items.length ?? 0) > 0}><table className={`people-table responsive-list${all ? '' : ' compact-list'}`}><thead><tr><th>Felhasználó</th><th>{all ? 'Céges hozzáférés' : 'Állapot'}</th></tr></thead><tbody>
+    </article>)}</div> : !rows.error && <div className="people-empty" role="status"><UsersRound size={28} aria-hidden="true" /><h3>{rows.isPending ? 'Felhasználók betöltése…' : 'Nincs találat'}</h3>{!rows.isPending && <p>Próbálj másik nevet vagy e-mail-címet.</p>}</div> : <TableFrame hasRows={(rows.data?.items.length ?? 0) > 0}><table className={`people-table responsive-list${all ? '' : ' compact-list'}`}><thead><tr><th>Felhasználó</th><th>{all ? 'Céges hozzáférés' : 'Állapot'}</th></tr></thead><tbody>
       {rows.data?.items.map((row: Row) => <ClickableRow key={row.id} aria-label={`Felhasználó: ${row.name}`} onOpen={() => onProfile(row.id)}>
         <td><div className="person-cell"><ProtectedImage path={peopleApi.avatarPath(row.id)} tenantId={tenant?.id} revision={row.avatar} alt={`${row.name} profilképe`} className="person-avatar" fallback={initials(row.name)} /><div><Button className="person-name row-title" tabIndex={-1} aria-label={`Profil megnyitása: ${row.email || row.id}`} onClick={() => onProfile(row.id)}>{row.name}{row.id === user.id ? ' (te)' : ''}</Button>{row.role && <span className="person-role">{row.role}</span>}<span className="member-email" title={[row.id, row.email].filter(Boolean).join(" / ")}>@{row.id} · {row.email}</span></div></div></td>
         <td data-label={all ? 'Céges hozzáférés' : 'Állapot'}>{all ? <span className="people-company-summary">{row.companies}</span> : <Badge tone={row.active ? 'success' : 'neutral'}>{row.active ? 'Aktív' : 'Felfüggesztve'}</Badge>}</td>
       </ClickableRow>)}
       {!rows.data?.items.length && <tr><td colSpan={2} className="table-empty">{rows.isPending ? 'Felhasználók betöltése…' : 'Nincs találat. Próbálj másik nevet vagy e-mail-címet.'}</td></tr>}
     </tbody></table></TableFrame>}<PageButtons page={page} total={rows.data?.total ?? 0} pending={rows.isFetching} onPage={setPage} />
-  </>
+  </section>
 }
